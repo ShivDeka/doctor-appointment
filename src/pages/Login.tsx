@@ -1,24 +1,29 @@
+
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Stethoscope } from "lucide-react";
+import { Eye, EyeOff, Stethoscope, LockKeyhole, Mail } from "lucide-react";
 
 function Login() {
-  const navigate = useNavigate();
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [message, setMessage] = useState("");
 
   const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setMessage("");
 
-    if (!email || !password) {
-      alert("Please enter email and password");
+    if (!email.trim() || !password) {
+      setMessage("Please enter your email and password.");
       return;
     }
 
-    // Temporary frontend navigation.
-    // Real authentication will be implemented using AWS.
-    navigate("/dashboard");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setMessage("Please enter a valid email address.");
+      return;
+    }
+
+    // Authentication will be connected to AWS in a later milestone.
+    setMessage("Form validated. Authentication is not connected yet.");
   };
 
   return (
@@ -26,40 +31,72 @@ function Login() {
       <div className="login-card">
 
         <div className="brand">
-          <Stethoscope size={38} />
+          <div className="brand-icon">
+            <Stethoscope size={27} />
+          </div>
           <h1>CarePoint</h1>
         </div>
 
-        <h2>Welcome Back</h2>
-        <p>Login to manage your appointments</p>
+        <div className="login-heading">
+          <h2>Welcome back!</h2>
+          <p>Sign in to manage your appointments.</p>
+        </div>
 
         <form onSubmit={handleLogin}>
-          <label>Email Address</label>
-          <input
-            type="email"
-            placeholder="Enter your email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
 
-          <label>Password</label>
-          <input
-            type="password"
-            placeholder="Enter your password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <label htmlFor="email">Email Address</label>
 
-          <button type="submit" className="primary-btn">
-            Login
+          <div className="input-wrapper">
+            <Mail size={18} />
+            <input
+              id="email"
+              type="email"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <label htmlFor="password">Password</label>
+
+          <div className="input-wrapper">
+            <LockKeyhole size={18} />
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+
+            <button
+              type="button"
+              className="password-toggle"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+
+          {message && (
+            <div className="login-message" role="status">
+              {message}
+            </div>
+          )}
+
+          <button type="submit" className="primary-btn login-submit">
+            Sign In
           </button>
+
         </form>
 
-        <p className="login-footer">
-          Doctor Appointment Management System
-        </p>
+        <div className="login-bottom">
+          <p>CarePoint Appointment Management</p>
+          <span>Secure healthcare management platform</span>
+        </div>
 
       </div>
     </div>
