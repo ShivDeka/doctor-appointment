@@ -1,21 +1,37 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
+  Database,
+  FileText,
   LayoutDashboard,
   LogOut,
+  Pencil,
   Plus,
   Search,
+  ShieldCheck,
   Stethoscope,
+  Trash2,
   Users,
-  Pencil,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import type { Appointment, AppointmentStatus } from "../types";
+import {
+  deleteAppointment,
+  getIdProofViewUrl,
+  isApiConfigured,
+  listAppointments,
+  seedAppointments,
+} from "../services/api";
+import type {
+  Appointment,
+  AppointmentStats,
+  AppointmentStatus,
+} from "../types";
 
 const sampleAppointments: Appointment[] = [
   {
@@ -27,6 +43,7 @@ const sampleAppointments: Appointment[] = [
     date: "2026-12-08",
     timeSlot: "09:00 AM",
     status: "Booked",
+    fee: 500,
     createdAt: "2026-12-06",
   },
   {
@@ -38,6 +55,8 @@ const sampleAppointments: Appointment[] = [
     date: "2026-12-08",
     timeSlot: "10:30 AM",
     status: "Confirmed",
+    fee: 600,
+    prescription: "Tab Paracetamol 500mg",
     createdAt: "2026-12-06",
   },
   {
@@ -49,6 +68,8 @@ const sampleAppointments: Appointment[] = [
     date: "2026-12-09",
     timeSlot: "11:00 AM",
     status: "Completed",
+    fee: 500,
+    prescription: "Rest and hydration",
     createdAt: "2026-12-05",
   },
   {
@@ -60,6 +81,7 @@ const sampleAppointments: Appointment[] = [
     date: "2026-12-09",
     timeSlot: "02:00 PM",
     status: "Cancelled",
+    fee: 700,
     createdAt: "2026-12-05",
   },
   {
@@ -71,16 +93,136 @@ const sampleAppointments: Appointment[] = [
     date: "2026-12-10",
     timeSlot: "04:00 PM",
     status: "Booked",
+    fee: 600,
     createdAt: "2026-12-06",
   },
 ];
 
+const PAGE_LIMIT = 10;
+
 function Dashboard() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const [appointments] = useState<Appointment[]>(sampleAppointments);
+  const apiReady = isApiConfigured();
+
+  const [appointments, setAppointments] = useState<Appointment[]>(
+    apiReady ? [] : sampleAppointments
+  );
+  const [stats, setStats] = useState<AppointmentStats>({
+    total: 0,
+    booked: 0,
+    confirmed: 0,
+    completed: 0,
+    cancelled: 0,
+  });
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalFiltered, setTotalFiltered] = useState(0);
+  const [loading, setLoading] = useState(apiReady);
+  const [error, setError] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
+  const [seeding, setSeeding] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchAppointments = useCallback(async () => {
+    if (!apiReady) return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await listAppointments({
+        search: debouncedSearch,
+        status: statusFilter,
+        page,
+        limit: PAGE_LIMIT,
+      });
+      setAppointments(res.items);
+      setStats(res.stats);
+      setTotalPages(res.totalPages);
+      setTotalFiltered(res.totalFiltered);
+      if (res.page !== page) {
+        setPage(res.page);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load appointments."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [apiReady, debouncedSearch, statusFilter, page]);
+
+  useEffect(() => {
+    void fetchAppointments();
+  }, [fetchAppointments]);
+
+  const fallbackFiltered = useMemo(() => {
+    if (apiReady) return appointments;
+    return sampleAppointments.filter((appointment) => {
+      const searchText = search.toLowerCase();
+      const matchesSearch =
+        appointment.patientName.toLowerCase().includes(searchText) ||
+        appointment.doctorName.toLowerCase().includes(searchText) ||
+        appointment.appointmentId.toLowerCase().includes(searchText);
+      const matchesStatus =
+        statusFilter === "All" || appointment.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [apiReady, appointments, search, statusFilter]);
+
+  const displayedAppointments = apiReady ? appointments : fallbackFiltered;
+  const displayedTotalRecords = apiReady
+    ? totalFiltered
+    : fallbackFiltered.length;
+
+  const statCards = useMemo(() => {
+    const source = apiReady
+      ? stats
+      : {
+          total: sampleAppointments.length,
+          booked: sampleAppointments.filter((a) => a.status === "Booked").length,
+          confirmed: sampleAppointments.filter((a) => a.status === "Confirmed")
+            .length,
+          completed: sampleAppointments.filter((a) => a.status === "Completed")
+            .length,
+        };
+
+    return [
+      {
+        label: "Total Appointments",
+        value: source.total,
+        icon: CalendarDays,
+        color: "blue",
+      },
+      {
+        label: "Booked",
+        value: source.booked,
+        icon: Clock3,
+        color: "orange",
+      },
+      {
+        label: "Confirmed",
+        value: source.confirmed,
+        icon: CheckCircle2,
+        color: "green",
+      },
+      {
+        label: "Completed",
+        value: source.completed,
+        icon: Activity,
+        color: "purple",
+      },
+    ];
+  }, [apiReady, stats]);
 
   const initials = (user?.name || "User")
     .split(" ")
@@ -101,48 +243,50 @@ function Dashboard() {
     navigate("/", { replace: true });
   };
 
-  const filteredAppointments = useMemo(() => {
-    return appointments.filter((appointment) => {
-      const searchText = search.toLowerCase();
+  const handleDelete = async (appointmentId: string) => {
+    if (!apiReady) return;
+    if (!window.confirm(`Delete appointment ${appointmentId}?`)) return;
+    setError("");
+    setActionNotice("");
+    try {
+      await deleteAppointment(appointmentId);
+      setActionNotice(`Deleted ${appointmentId}.`);
+      await fetchAppointments();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete appointment."
+      );
+    }
+  };
 
-      const matchesSearch =
-        appointment.patientName.toLowerCase().includes(searchText) ||
-        appointment.doctorName.toLowerCase().includes(searchText) ||
-        appointment.appointmentId.toLowerCase().includes(searchText);
+  const handleViewProof = async (key: string) => {
+    setError("");
+    try {
+      const { viewUrl } = await getIdProofViewUrl(key);
+      window.open(viewUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not open ID Proof file."
+      );
+    }
+  };
 
-      const matchesStatus =
-        statusFilter === "All" || appointment.status === statusFilter;
-
-      return matchesSearch && matchesStatus;
-    });
-  }, [appointments, search, statusFilter]);
-
-  const stats = [
-    {
-      label: "Total Appointments",
-      value: appointments.length,
-      icon: CalendarDays,
-      color: "blue",
-    },
-    {
-      label: "Booked",
-      value: appointments.filter((a) => a.status === "Booked").length,
-      icon: Clock3,
-      color: "orange",
-    },
-    {
-      label: "Confirmed",
-      value: appointments.filter((a) => a.status === "Confirmed").length,
-      icon: CheckCircle2,
-      color: "green",
-    },
-    {
-      label: "Completed",
-      value: appointments.filter((a) => a.status === "Completed").length,
-      icon: Activity,
-      color: "purple",
-    },
-  ];
+  const handleSeed200 = async () => {
+    if (!apiReady) return;
+    setSeeding(true);
+    setError("");
+    setActionNotice("");
+    try {
+      const res = await seedAppointments();
+      setActionNotice(`Seeded ${res.seeded} records in DynamoDB.`);
+      setPage(1);
+      await fetchAppointments();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to seed records.");
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   const formatDate = (date: string) =>
     new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
@@ -167,7 +311,10 @@ function Dashboard() {
         <p className="cp-menu-label">MENU</p>
 
         <nav className="cp-nav">
-          <button className="cp-nav-item active">
+          <button
+            className="cp-nav-item active"
+            onClick={() => navigate("/dashboard")}
+          >
             <LayoutDashboard size={19} />
             Dashboard
           </button>
@@ -178,6 +325,15 @@ function Dashboard() {
             <CalendarDays size={19} />
             Add Appointment
           </button>
+          {user?.role === "admin" && (
+            <button
+              className="cp-nav-item"
+              onClick={() => navigate("/admin")}
+            >
+              <ShieldCheck size={19} />
+              Admin Panel
+            </button>
+          )}
         </nav>
 
         <div className="cp-sidebar-bottom">
@@ -201,13 +357,26 @@ function Dashboard() {
             <p className="cp-eyebrow">OVERVIEW</p>
             <h1>Dashboard</h1>
           </div>
-          <button
-            className="cp-add-btn"
-            onClick={() => navigate("/add-appointment")}
-          >
-            <Plus size={18} />
-            Add Appointment
-          </button>
+          <div className="cp-topbar-actions">
+            {apiReady && user?.role === "admin" && (
+              <button
+                type="button"
+                className="cp-seed-btn"
+                onClick={handleSeed200}
+                disabled={seeding}
+              >
+                <Database size={16} />
+                {seeding ? "Seeding..." : "Seed 200 Records"}
+              </button>
+            )}
+            <button
+              className="cp-add-btn"
+              onClick={() => navigate("/add-appointment")}
+            >
+              <Plus size={18} />
+              Add Appointment
+            </button>
+          </div>
         </header>
 
         <section className="cp-welcome">
@@ -221,7 +390,7 @@ function Dashboard() {
         </section>
 
         <section className="cp-stats-grid">
-          {stats.map((stat) => {
+          {statCards.map((stat) => {
             const Icon = stat.icon;
             return (
               <article className="cp-stat-card" key={stat.label}>
@@ -244,9 +413,21 @@ function Dashboard() {
               <p>View and manage scheduled patient appointments.</p>
             </div>
             <span className="cp-record-count">
-              {filteredAppointments.length} records
+              {displayedTotalRecords} records
             </span>
           </div>
+
+          {error && (
+            <div className="login-error" role="alert" style={{ marginBottom: 14 }}>
+              {error}
+            </div>
+          )}
+
+          {actionNotice && (
+            <div className="login-message" role="status" style={{ marginBottom: 14 }}>
+              {actionNotice}
+            </div>
+          )}
 
           <div className="cp-toolbar">
             <div className="cp-search">
@@ -262,7 +443,10 @@ function Dashboard() {
             <select
               className="cp-filter"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
               aria-label="Filter by appointment status"
             >
               <option value="All">All Statuses</option>
@@ -281,13 +465,21 @@ function Dashboard() {
                   <th>Patient</th>
                   <th>Doctor</th>
                   <th>Date & Time</th>
+                  <th>Fee</th>
+                  <th>ID Proof</th>
                   <th>Status</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredAppointments.length > 0 ? (
-                  filteredAppointments.map((appointment) => (
+                {loading ? (
+                  <tr>
+                    <td colSpan={8} className="cp-empty">
+                      <strong>Loading appointments...</strong>
+                    </td>
+                  </tr>
+                ) : displayedAppointments.length > 0 ? (
+                  displayedAppointments.map((appointment) => (
                     <tr key={appointment.appointmentId}>
                       <td className="cp-id">{appointment.appointmentId}</td>
                       <td>
@@ -303,28 +495,61 @@ function Dashboard() {
                         <strong>{formatDate(appointment.date)}</strong>
                         <span className="cp-time">{appointment.timeSlot}</span>
                       </td>
+                      <td>₹{appointment.fee ?? 0}</td>
+                      <td>
+                        {appointment.idProofKey ? (
+                          <button
+                            type="button"
+                            className="cp-proof-link"
+                            onClick={() =>
+                              handleViewProof(appointment.idProofKey!)
+                            }
+                          >
+                            <FileText size={14} />
+                            View
+                          </button>
+                        ) : (
+                          <span className="cp-muted">—</span>
+                        )}
+                      </td>
                       <td>
                         <span className={getStatusClass(appointment.status)}>
                           {appointment.status}
                         </span>
                       </td>
                       <td>
-                        <button
-                          className="cp-edit-btn"
-                          title="Edit appointment"
-                          aria-label={`Edit ${appointment.appointmentId}`}
-                          onClick={() =>
-                            navigate(`/edit/${appointment.appointmentId}`)
-                          }
-                        >
-                          <Pencil size={16} />
-                        </button>
+                        <div className="cp-row-actions">
+                          <button
+                            className="cp-edit-btn"
+                            title="Edit appointment"
+                            aria-label={`Edit ${appointment.appointmentId}`}
+                            onClick={() =>
+                              navigate(`/edit/${appointment.appointmentId}`)
+                            }
+                          >
+                            <Pencil size={16} />
+                          </button>
+                          {apiReady &&
+                            (user?.role === "admin" ||
+                              user?.role === "doctor") && (
+                              <button
+                                className="cp-delete-btn"
+                                title="Delete appointment"
+                                aria-label={`Delete ${appointment.appointmentId}`}
+                                onClick={() =>
+                                  handleDelete(appointment.appointmentId)
+                                }
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            )}
+                        </div>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="cp-empty">
+                    <td colSpan={8} className="cp-empty">
                       <Users size={25} />
                       <strong>No appointments found</strong>
                       <span>Try changing your search or status filter.</span>
@@ -334,10 +559,39 @@ function Dashboard() {
               </tbody>
             </table>
           </div>
-          <p className="cp-demo-note">
-            Demo data is currently displayed. Live appointment data will be
-            connected through the backend.
-          </p>
+
+          {apiReady && (
+            <div className="cp-pagination">
+              <span>
+                Page {page} of {totalPages} ({totalFiltered} total)
+              </span>
+              <div className="cp-pagination-btns">
+                <button
+                  type="button"
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft size={16} />
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || loading}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!apiReady && (
+            <p className="cp-demo-note">
+              Demo data is currently displayed. Add VITE_API_BASE_URL to .env to
+              connect your AWS Lambda + DynamoDB + S3 backend.
+            </p>
+          )}
         </section>
       </main>
     </div>

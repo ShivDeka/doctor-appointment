@@ -15,8 +15,28 @@ export interface Appointment {
   date: string;
   timeSlot: string;
   status: AppointmentStatus;
+  fee?: number;
   prescription?: string;
+  idProofKey?: string;
+  idProofName?: string;
   createdAt: string;
+}
+
+export interface AppointmentStats {
+  total: number;
+  booked: number;
+  confirmed: number;
+  completed: number;
+  cancelled: number;
+}
+
+export interface AppointmentListResponse {
+  items: Appointment[];
+  totalFiltered: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  stats: AppointmentStats;
 }
 
 export interface User {
