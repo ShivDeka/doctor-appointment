@@ -849,3 +849,152 @@ form .primary-btn {
 @media (max-width: 380px) {
   .cp-stats-grid { grid-template-columns: 1fr; }
 }
+
+/* Sign in and registration controls */
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 5px;
+  margin-bottom: 25px;
+  border-radius: 9px;
+  background: #f0f3f6;
+}
+
+.auth-tab {
+  padding: 11px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #778196;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-tab.active {
+  background: white;
+  color: #087f8c;
+  box-shadow: 0 1px 4px #00000012;
+}
+
+.forgot-password {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.forgot-password button {
+  border: none;
+  background: transparent;
+  color: #087f8c;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-submit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0;
+  color: #9aa4b2;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #e8edf2;
+}
+
+.google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #dce2ea;
+  border-radius: 8px;
+  background: white;
+  color: #394457;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.google-btn:hover {
+  background: #f8fafc;
+  border-color: #aebbc9;
+}
+
+.google-letter {
+  font-size: 19px;
+  font-weight: 800;
+  color: #4285f4;
+}
+
+.login-error {
+  background: #fdecec;
+  color: #b42318;
+  padding: 12px;
+  margin-top: 15px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.auth-helper-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.link-btn {
+  border: none;
+  background: transparent;
+  color: #087f8c;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.link-btn:disabled,
+.primary-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.cp-access-denied {
+  text-align: center;
+}
+
+.cp-denied-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 18px;
+  border-radius: 16px;
+  background: #fdecec;
+  color: #b42318;
+  display: grid;
+  place-items: center;
+}
+
+.cp-access-denied p {
+  margin-top: 10px;
+  color: #778196;
+  font-size: 14px;
+}
+

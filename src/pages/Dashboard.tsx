@@ -14,6 +14,7 @@ import {
   Users,
   Pencil,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 import type { Appointment, AppointmentStatus } from "../types";
 
 const sampleAppointments: Appointment[] = [
@@ -76,9 +77,29 @@ const sampleAppointments: Appointment[] = [
 
 function Dashboard() {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [appointments] = useState<Appointment[]>(sampleAppointments);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+
+  const initials = (user?.name || "User")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+
+  const roleLabel =
+    user?.role === "admin"
+      ? "Administrator"
+      : user?.role === "doctor"
+      ? "Doctor"
+      : "Patient";
+
+  const handleSignOut = async () => {
+    await logout();
+    navigate("/", { replace: true });
+  };
 
   const filteredAppointments = useMemo(() => {
     return appointments.filter((appointment) => {
@@ -161,13 +182,13 @@ function Dashboard() {
 
         <div className="cp-sidebar-bottom">
           <div className="cp-profile">
-            <div className="cp-avatar">AD</div>
+            <div className="cp-avatar">{initials}</div>
             <div>
-              <strong>Admin User</strong>
-              <span>Administrator</span>
+              <strong>{user?.name || "CarePoint User"}</strong>
+              <span>{roleLabel}</span>
             </div>
           </div>
-          <button className="cp-logout" onClick={() => navigate("/")}>
+          <button className="cp-logout" onClick={handleSignOut}>
             <LogOut size={18} />
             Sign Out
           </button>
